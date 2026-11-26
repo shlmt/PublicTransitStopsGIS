@@ -1,0 +1,52 @@
+import type { MapActions } from '@/hooks/useMap'
+import './MapControls.css'
+
+interface Props {
+	actions: MapActions
+	disabled?: boolean
+}
+
+export default function MapControls({ actions, disabled }: Props) {
+	return (
+		<div className="controls" role="group" aria-label="פקדי מפה">
+			<div className="controls__group">
+				<button
+					className="controls__btn"
+					onClick={actions.zoomIn}
+					disabled={disabled}
+					aria-label="הגדל"
+					title="הגדל"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M12 5v14M5 12h14" />
+					</svg>
+				</button>
+				<button
+					className="controls__btn"
+					onClick={actions.zoomOut}
+					disabled={disabled}
+					aria-label="הקטן"
+					title="הקטן"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M5 12h14" />
+					</svg>
+				</button>
+			</div>
+
+			<div className="controls__group">
+				<button
+					className="controls__btn"
+					onClick={actions.resetView}
+					disabled={disabled}
+					aria-label="חזרה לתצוגת כל הארץ"
+					title="כל הארץ"
+				>
+					<svg viewBox="0 0 24 24" aria-hidden="true">
+						<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+					</svg>
+				</button>
+			</div>
+		</div>
+	)
+}

@@ -1,0 +1,52 @@
+:root {
+	--fg: #1d2b2a;
+	--accent: #0b6b5d;
+	--accent-soft: rgba(11, 107, 93, 0.1);
+	--glass: rgba(255, 255, 255, 0.82);
+	--border: rgba(0, 0, 0, 0.08);
+	--shadow: 0 6px 24px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
+	color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--fg: #e8efed;
+		--accent: #4cc3ad;
+		--accent-soft: rgba(76, 195, 173, 0.16);
+		--glass: rgba(30, 34, 33, 0.8);
+		--border: rgba(255, 255, 255, 0.1);
+		--shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+	}
+}
+
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+	font-family: system-ui, "Segoe UI", Arial, sans-serif;
+}
+
+.map-shell {
+	position: relative;
+	height: 100%;
+	overflow: hidden;
+    border: 5px solid var(--border);
+    margin: 10px;
+}
+
+.map {
+	position: absolute;
+	inset: 0;
+	direction: ltr;
+}
+
+.maplibregl-ctrl-attrib {
+	background: var(--glass) !important;
+	color: var(--fg) !important;
+	border-radius: 8px 0 0 0;
+}
+
+.maplibregl-ctrl-attrib a {
+	color: var(--accent) !important;
+}

@@ -18,3 +18,5 @@ export const MAP_STYLE: StyleSpecification = {
 	},
 	layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
 }
+
+export const FIT_PADDING = 20

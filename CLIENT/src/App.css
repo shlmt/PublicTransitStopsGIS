@@ -1,2 +1,6 @@
-html, body, #root { height: 100%; margin: 0; }
-.map { height: 100%; direction: ltr; }
+html,
+body,
+#root {
+	height: 100%;
+	margin: 0;
+}

@@ -1,12 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
 import type { RefObject } from 'react'
-import { MAP_STYLE, ISRAEL_BOUNDS } from '@/config/map'
+import { FIT_PADDING, ISRAEL_BOUNDS, MAP_STYLE } from '@/config/map'
+
+export interface MapActions {
+	zoomIn: () => void
+	zoomOut: () => void
+	resetView: () => void
+}
 
 export interface UseMapResult {
 	containerRef: RefObject<HTMLDivElement | null>
 	mapRef: RefObject<maplibregl.Map | null>
 	ready: boolean
+	actions: MapActions
 }
 
 export function useMap(): UseMapResult {
@@ -21,9 +28,9 @@ export function useMap(): UseMapResult {
 			container: containerRef.current,
 			style: MAP_STYLE,
 			bounds: ISRAEL_BOUNDS,
-			fitBoundsOptions: { padding: 20 }
+			fitBoundsOptions: { padding: FIT_PADDING },
+			attributionControl: { compact: true }
 		})
-		map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
 		map.addControl(new maplibregl.ScaleControl(), 'bottom-left')
 		map.on('load', () => {
 			setReady(true)
@@ -37,5 +44,16 @@ export function useMap(): UseMapResult {
 		}
 	}, [])
 
-	return { containerRef, mapRef, ready }
+	const zoomIn = useCallback(() => mapRef.current?.zoomIn({ duration: 300 }), [])
+	const zoomOut = useCallback(() => mapRef.current?.zoomOut({ duration: 300 }), [])
+	const resetView = useCallback(() => {
+		mapRef.current?.fitBounds(ISRAEL_BOUNDS, {
+			padding: FIT_PADDING,
+			bearing: 0,
+			pitch: 0,
+			duration: 800
+		})
+	}, [])
+
+	return { containerRef, mapRef, ready, actions: { zoomIn, zoomOut, resetView } }
 }
