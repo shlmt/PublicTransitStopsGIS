@@ -1,0 +1,14 @@
+import type { Hovered } from "@/hooks/useStopsLayer";
+import "./StopTooltip.css";
+
+export default function StopTooltip({ hovered }: { hovered: Hovered | null }) {
+  if (!hovered) return null;
+  const { x, y, props } = hovered;
+
+  return (
+    <div className="tip" role="tooltip" style={{ left: x, top: y }}>
+      <strong className="tip__name">{props.name}</strong>
+      <span className="tip__code">קוד תחנה {props.code}</span>
+    </div>
+  );
+}

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as maplibregl from 'maplibre-gl'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { RefObject } from 'react'
 import { FIT_PADDING, ISRAEL_BOUNDS, MAP_STYLE } from '@/config/map'
+
+maplibregl.setWorkerUrl(workerUrl)
 
 export interface MapActions {
 	zoomIn: () => void

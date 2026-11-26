@@ -11,12 +11,22 @@ export const MAP_STYLE: StyleSpecification = {
 	sources: {
 		osm: {
 			type: 'raster',
-			tileSize: 256,
-			tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-			attribution: '© OpenStreetMap contributors'
+			tiles: ['https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5gma_1_d1add113270ead1c4f957b37'],
+			maxzoom: 16,
+			attribution: '© CARTO'
 		}
 	},
 	layers: [{ id: 'osm', type: 'raster', source: 'osm' }]
 }
 
 export const FIT_PADDING = 20
+
+// another map (gray):
+// osm: {
+// 	type: 'raster',
+// 	tileSize: 256,
+// 	tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'],
+// 	maxzoom: 16,
+// 	attribution: '© Esri, HERE, Garmin, OpenStreetMap contributors'
+// }
+

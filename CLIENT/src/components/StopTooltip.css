@@ -1,0 +1,28 @@
+.tip {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, calc(-100% - 18px));
+  pointer-events: auto;
+  direction: rtl;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 130px;
+  padding: 8px 12px;
+  background: var(--glass);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.tip__name { font-weight: 600; }
+.tip__code { opacity: 0.7; }
+.tip__acc { font-weight: 600; }
+.tip__acc.is-yes { color: var(--accent); }
+.tip__acc.is-no { color: #d9822b; }
