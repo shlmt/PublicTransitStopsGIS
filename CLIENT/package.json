@@ -10,8 +10,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "maplibre-gl": "^6.19.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "react-maplibre": "^1.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
