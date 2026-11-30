@@ -1,0 +1,12 @@
+.address-search {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  width: min(360px, calc(100% - 32px));
+}
+/* 
+if wanted search interface fully styled,
+need to build input and dropdown in React and connect them to geocoding service
+instead of using the ready-made widget.
+*/
