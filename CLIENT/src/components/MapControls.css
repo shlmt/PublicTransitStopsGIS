@@ -1,67 +1,70 @@
 .controls {
-	position: absolute;
-	right: 16px;
-	bottom: 32px;
-	z-index: 2;
-	display: flex;
-	flex-direction: column;
-	gap: 10px;
-	direction: ltr;
+  position: absolute;
+  right: 16px;
+  bottom: 32px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  direction: ltr;
 }
 
 .controls__group {
-	display: flex;
-	flex-direction: column;
-	background: var(--glass);
-	backdrop-filter: blur(12px) saturate(1.4);
-	-webkit-backdrop-filter: blur(12px) saturate(1.4);
-	border: 1px solid var(--border);
-	border-radius: 14px;
-	box-shadow: var(--shadow);
-	overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--glass);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
 }
 
 .controls__btn {
-	width: 44px;
-	height: 44px;
-	display: grid;
-	place-items: center;
-	background: none;
-	border: 0;
-	color: var(--fg);
-	cursor: pointer;
-	transition: background 0.15s, color 0.15s, transform 0.1s;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  color: var(--fg);
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    transform 0.1s;
 }
 
 .controls__btn + .controls__btn {
-	border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 
 .controls__btn svg {
-	width: 20px;
-	height: 20px;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 2;
-	stroke-linecap: round;
-	stroke-linejoin: round;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .controls__btn:hover:not(:disabled) {
-	background: var(--accent-soft);
-	color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .controls__btn:active:not(:disabled) {
-	transform: scale(0.92);
+  transform: scale(0.92);
 }
 
 .controls__btn:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -2px;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .controls__btn:disabled {
-	opacity: 0.4;
-	cursor: default;
+  opacity: 0.4;
+  cursor: default;
 }

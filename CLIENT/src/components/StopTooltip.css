@@ -21,8 +21,18 @@
   white-space: nowrap;
 }
 
-.tip__name { font-weight: 600; }
-.tip__code { opacity: 0.7; }
-.tip__acc { font-weight: 600; }
-.tip__acc.is-yes { color: var(--accent); }
-.tip__acc.is-no { color: #d9822b; }
+.tip__name {
+  font-weight: 600;
+}
+.tip__code {
+  opacity: 0.7;
+}
+.tip__acc {
+  font-weight: 600;
+}
+.tip__acc.is-yes {
+  color: var(--accent);
+}
+.tip__acc.is-no {
+  color: #d9822b;
+}

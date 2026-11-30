@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "format": "prettier --write --single-quote --no-semi --trailing-comma es5 --end-of-line lf \"src/**/*.{js,jsx,ts,tsx,css}\" \"*.{ts,html}\"",
     "lint": "eslint .",
+    "pre-commit": "lint-staged",
+    "prepare": "cd .. && husky client/.husky",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -23,11 +26,20 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^10.15.0",
+    "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
     "globals": "^17.14.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.3",
+    "prettier": "^3.10.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
     "vite": "^8.4.0"
+  },
+  "lint-staged": {
+    "src/**/*.{js,jsx,ts,tsx,css,html}": "prettier --write --single-quote --no-semi --trailing-comma es5 --end-of-line lf",
+    "*.{ts,html}": "prettier --write --single-quote --no-semi --trailing-comma es5 --end-of-line lf"
   }
 }

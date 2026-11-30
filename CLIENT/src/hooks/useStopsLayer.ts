@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
+import { useEffect, useState } from 'react'
+
 import Graphic from '@arcgis/core/Graphic.js'
 import GraphicsLayer from '@arcgis/core/layers/GraphicsLayer.js'
 import type MapView from '@arcgis/core/views/MapView.js'
+
 import type { StopProps, StopsCollection } from '@/types'
 
 export interface Hovered {
@@ -11,7 +13,11 @@ export interface Hovered {
   props: StopProps
 }
 
-export function useStopsLayer(mapRef: RefObject<MapView | null>, ready: boolean, data: StopsCollection) {
+export function useStopsLayer(
+  mapRef: RefObject<MapView | null>,
+  ready: boolean,
+  data: StopsCollection
+) {
   const [hovered, setHovered] = useState<Hovered | null>(null)
 
   useEffect(() => {
@@ -23,19 +29,29 @@ export function useStopsLayer(mapRef: RefObject<MapView | null>, ready: boolean,
       type: 'simple-marker' as const,
       color: props.accessible ? '#0b6b5d' : '#d9822b',
       size: active ? 18 : 13,
-      outline: { color: '#ffffff', width: 2 }
+      outline: { color: '#ffffff', width: 2 },
     })
-    const graphics = data.features.map(({ geometry, properties }) => new Graphic({
-      geometry: { type: 'point', longitude: geometry.coordinates[0], latitude: geometry.coordinates[1] },
-      attributes: properties,
-      symbol: symbol(properties, false)
-    }))
+    const graphics = data.features.map(
+      ({ geometry, properties }) =>
+        new Graphic({
+          geometry: {
+            type: 'point',
+            longitude: geometry.coordinates[0],
+            latitude: geometry.coordinates[1],
+          },
+          attributes: properties,
+          symbol: symbol(properties, false),
+        })
+    )
     layer.addMany(graphics)
     view.map.add(layer)
     if (graphics.length) {
-      void view.goTo(graphics, { animate: false }).then(() => {
-        if (view.zoom > 15) view.zoom = 15
-      }).catch(() => {})
+      void view
+        .goTo(graphics, { animate: false })
+        .then(() => {
+          if (view.zoom > 15) view.zoom = 15
+        })
+        .catch(() => {})
     }
 
     let active: Graphic | null = null
@@ -45,8 +61,11 @@ export function useStopsLayer(mapRef: RefObject<MapView | null>, ready: boolean,
     const setActive = (graphic: Graphic | null, x = 0, y = 0) => {
       if (active) active.symbol = symbol(active.attributes as StopProps, false)
       active = graphic
-      if (graphic) graphic.symbol = symbol(graphic.attributes as StopProps, true)
-      setHovered(graphic ? { x, y, props: graphic.attributes as StopProps } : null)
+      if (graphic)
+        graphic.symbol = symbol(graphic.attributes as StopProps, true)
+      setHovered(
+        graphic ? { x, y, props: graphic.attributes as StopProps } : null
+      )
     }
     const findGraphic = async (x: number, y: number) => {
       const result = await view.hitTest({ x, y }, { include: layer })
@@ -74,7 +93,12 @@ export function useStopsLayer(mapRef: RefObject<MapView | null>, ready: boolean,
     })
     const onDocumentClick = (event: MouseEvent) => {
       const target = event.target
-      if (!(target instanceof Element) || (view.container && event.composedPath().includes(view.container)) || target.closest('.tip')) return
+      if (
+        !(target instanceof Element) ||
+        (view.container && event.composedPath().includes(view.container)) ||
+        target.closest('.tip')
+      )
+        return
       sequence++
       pinned = false
       setActive(null)
