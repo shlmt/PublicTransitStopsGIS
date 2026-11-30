@@ -1,124 +1,96 @@
-import { useEffect, useState } from "react";
-import type { RefObject } from "react";
-import * as maplibregl from "maplibre-gl";
-import type { ExpressionSpecification } from "maplibre-gl";
-import type { StopProps, StopsCollection } from "@/types";
-
-const SRC = "stops";
-const HALO = "stops-halo";
-const DOTS = "stops-dots";
+import { useEffect, useState } from 'react'
+import type { RefObject } from 'react'
+import Graphic from '@arcgis/core/Graphic.js'
+import GraphicsLayer from '@arcgis/core/layers/GraphicsLayer.js'
+import type MapView from '@arcgis/core/views/MapView.js'
+import type { StopProps, StopsCollection } from '@/types'
 
 export interface Hovered {
-  x: number;
-  y: number;
-  props: StopProps;
+  x: number
+  y: number
+  props: StopProps
 }
 
-export function useStopsLayer(
-  mapRef: RefObject<maplibregl.Map | null>,
-  ready: boolean,
-  data: StopsCollection
-) {
-  const [hovered, setHovered] = useState<Hovered | null>(null);
+export function useStopsLayer(mapRef: RefObject<MapView | null>, ready: boolean, data: StopsCollection) {
+  const [hovered, setHovered] = useState<Hovered | null>(null)
 
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !ready) return;
+    const view = mapRef.current
+    if (!view || !ready || !view.map) return
 
-    map.addSource(SRC, { type: "geojson", data, promoteId: "id" });
+    const layer = new GraphicsLayer()
+    const symbol = (props: StopProps, active: boolean) => ({
+      type: 'simple-marker' as const,
+      color: props.accessible ? '#0b6b5d' : '#d9822b',
+      size: active ? 18 : 13,
+      outline: { color: '#ffffff', width: 2 }
+    })
+    const graphics = data.features.map(({ geometry, properties }) => new Graphic({
+      geometry: { type: 'point', longitude: geometry.coordinates[0], latitude: geometry.coordinates[1] },
+      attributes: properties,
+      symbol: symbol(properties, false)
+    }))
+    layer.addMany(graphics)
+    view.map.add(layer)
+    if (graphics.length) {
+      void view.goTo(graphics, { animate: false }).then(() => {
+        if (view.zoom > 15) view.zoom = 15
+      }).catch(() => {})
+    }
 
-    const isHover: ExpressionSpecification = ["boolean", ["feature-state", "hover"], false];
-    const color: ExpressionSpecification = ["case", ["get", "accessible"], "#0b6b5d", "#d9822b"];
-
-    map.addLayer({
-      id: HALO,
-      type: "circle",
-      source: SRC,
-      paint: {
-        "circle-radius": ["case", isHover, 18, 0],
-        "circle-color": color as never,
-        "circle-opacity": 0.25,
-        "circle-radius-transition": { duration: 150 },
-      },
-    });
-    map.addLayer({
-      id: DOTS,
-      type: "circle",
-      source: SRC,
-      paint: {
-        "circle-radius": ["case", isHover, 9, 6.5],
-        "circle-color": color as never,
-        "circle-stroke-color": "#ffffff",
-        "circle-stroke-width": 2,
-        "circle-radius-transition": { duration: 150 },
-      },
-    });
-
-    const bounds = new maplibregl.LngLatBounds();
-    data.features.forEach((feature) => {
-      const [longitude, latitude] = feature.geometry.coordinates;
-      bounds.extend([longitude, latitude]);
-    });
-    if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 80, maxZoom: 15, duration: 0 });
-
-    let activeId: number | null = null;
-    let pinned = false;
-    const setActive = (id: number | null) => {
-      if (activeId !== null) map.setFeatureState({ source: SRC, id: activeId }, { hover: false });
-      if (id !== null) map.setFeatureState({ source: SRC, id }, { hover: true });
-      activeId = id;
-    };
-
-    const onMove = (event: maplibregl.MapLayerMouseEvent) => {
-      const feature = event.features?.[0];
-      if (!feature) return;
-      map.getCanvas().style.cursor = "pointer";
-      if (pinned) return;
-      const props = feature.properties as unknown as StopProps;
-      setActive(props.id);
-      setHovered({ x: event.point.x, y: event.point.y, props });
-    };
-    const onLeave = () => {
-      map.getCanvas().style.cursor = "";
-      if (pinned) return;
-      setActive(null);
-      setHovered(null);
-    };
-
-    const onClick = (event: maplibregl.MapMouseEvent) => {
-      const feature = map.queryRenderedFeatures(event.point, { layers: [DOTS] })[0];
-      pinned = Boolean(feature);
-      if (!feature) {
-        setActive(null);
-        setHovered(null);
-        return;
-      }
-      const props = feature.properties as unknown as StopProps;
-      setActive(props.id);
-      setHovered({ x: event.point.x, y: event.point.y, props });
-    };
-
+    let active: Graphic | null = null
+    let pinned = false
+    let sequence = 0
+    let disposed = false
+    const setActive = (graphic: Graphic | null, x = 0, y = 0) => {
+      if (active) active.symbol = symbol(active.attributes as StopProps, false)
+      active = graphic
+      if (graphic) graphic.symbol = symbol(graphic.attributes as StopProps, true)
+      setHovered(graphic ? { x, y, props: graphic.attributes as StopProps } : null)
+    }
+    const findGraphic = async (x: number, y: number) => {
+      const result = await view.hitTest({ x, y }, { include: layer })
+      const hit = result.results.find((item) => item.type === 'graphic')
+      return hit?.type === 'graphic' ? hit.graphic : null
+    }
+    const move = view.on('pointer-move', async (event) => {
+      const current = ++sequence
+      const graphic = await findGraphic(event.x, event.y)
+      if (disposed || current !== sequence) return
+      if (view.container) view.container.style.cursor = graphic ? 'pointer' : ''
+      if (!pinned) setActive(graphic, event.x, event.y)
+    })
+    const leave = view.on('pointer-leave', () => {
+      sequence++
+      if (view.container) view.container.style.cursor = ''
+      if (!pinned) setActive(null)
+    })
+    const click = view.on('click', async (event) => {
+      const current = ++sequence
+      const graphic = await findGraphic(event.x, event.y)
+      if (disposed || current !== sequence) return
+      pinned = Boolean(graphic)
+      setActive(graphic, event.x, event.y)
+    })
     const onDocumentClick = (event: MouseEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element) || target === map.getCanvas() || target.closest(".tip")) return;
-      pinned = false;
-      setActive(null);
-      setHovered(null);
-    };
-
-    map.on("mousemove", DOTS, onMove);
-    map.on("click", onClick);
-    map.on("mouseleave", DOTS, onLeave);
-    document.addEventListener("click", onDocumentClick);
+      const target = event.target
+      if (!(target instanceof Element) || (view.container && event.composedPath().includes(view.container)) || target.closest('.tip')) return
+      sequence++
+      pinned = false
+      setActive(null)
+    }
+    document.addEventListener('click', onDocumentClick)
 
     return () => {
-      map.off("mousemove", DOTS, onMove);
-      map.off("click", onClick);
-      map.off("mouseleave", DOTS, onLeave);
-      document.removeEventListener("click", onDocumentClick);
-      setHovered(null);
-    };
-  }, [mapRef, ready, data]);
+      disposed = true
+      move.remove()
+      leave.remove()
+      click.remove()
+      document.removeEventListener('click', onDocumentClick)
+      view.map?.remove(layer)
+      layer.destroy()
+    }
+  }, [mapRef, ready, data])
 
-  return { hovered };
+  return { hovered }
 }

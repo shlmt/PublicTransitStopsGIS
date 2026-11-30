@@ -41,12 +41,3 @@ body,
 	direction: ltr;
 }
 
-.maplibregl-ctrl-attrib {
-	background: var(--glass) !important;
-	color: var(--fg) !important;
-	border-radius: 8px 0 0 0;
-}
-
-.maplibregl-ctrl-attrib a {
-	color: var(--accent) !important;
-}

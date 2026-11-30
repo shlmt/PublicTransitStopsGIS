@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import * as maplibregl from 'maplibre-gl'
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import type { RefObject } from 'react'
-import { FIT_PADDING, ISRAEL_BOUNDS, MAP_STYLE } from '@/config/map'
-
-maplibregl.setWorkerUrl(workerUrl)
+import ArcGISMap from '@arcgis/core/Map.js'
+import Basemap from '@arcgis/core/Basemap.js'
+import Extent from '@arcgis/core/geometry/Extent.js'
+import WebTileLayer from '@arcgis/core/layers/WebTileLayer.js'
+import type MapView from '@arcgis/core/views/MapView.js'
+import '@arcgis/map-components/components/arcgis-map'
+import { ISRAEL_BOUNDS, MAP_TILE_URL } from '@/config/map'
 
 export interface MapActions {
 	zoomIn: () => void
@@ -14,49 +16,51 @@ export interface MapActions {
 
 export interface UseMapResult {
 	containerRef: RefObject<HTMLDivElement | null>
-	mapRef: RefObject<maplibregl.Map | null>
+	mapRef: RefObject<MapView | null>
 	ready: boolean
 	actions: MapActions
 }
 
 export function useMap(): UseMapResult {
 	const containerRef = useRef<HTMLDivElement | null>(null)
-	const mapRef = useRef<maplibregl.Map | null>(null)
+	const mapRef = useRef<MapView | null>(null)
 	const [ready, setReady] = useState(false)
 
 	useEffect(() => {
-		if (!containerRef.current) return
+		const container = containerRef.current
+		if (!container) return
 
-		const map = new maplibregl.Map({
-			container: containerRef.current,
-			style: MAP_STYLE,
-			bounds: ISRAEL_BOUNDS,
-			fitBoundsOptions: { padding: FIT_PADDING },
-			attributionControl: { compact: true }
+		const map = new ArcGISMap({
+			basemap: new Basemap({
+				baseLayers: [new WebTileLayer({ urlTemplate: MAP_TILE_URL, copyright: 'CARTO, OpenStreetMap contributors' })]
+			})
 		})
-		map.addControl(new maplibregl.ScaleControl(), 'bottom-left')
-		map.on('load', () => {
+		const mapElement = document.createElement('arcgis-map')
+		mapElement.map = map
+		mapElement.extent = new Extent(ISRAEL_BOUNDS)
+		mapElement.style.display = 'block'
+		mapElement.style.width = '100%'
+		mapElement.style.height = '100%'
+		container.append(mapElement)
+		let disposed = false
+		mapElement.viewOnReady().then(() => {
+			if (disposed) return
+			mapRef.current = mapElement.view
 			setReady(true)
+		}).catch((error: unknown) => {
+			if (!disposed) console.error('Map failed to load', error)
 		})
-		mapRef.current = map
 
 		return () => {
-			map.remove()
+			disposed = true
 			mapRef.current = null
-			setReady(false)
+			mapElement.remove()
 		}
 	}, [])
 
-	const zoomIn = useCallback(() => mapRef.current?.zoomIn({ duration: 300 }), [])
-	const zoomOut = useCallback(() => mapRef.current?.zoomOut({ duration: 300 }), [])
-	const resetView = useCallback(() => {
-		mapRef.current?.fitBounds(ISRAEL_BOUNDS, {
-			padding: FIT_PADDING,
-			bearing: 0,
-			pitch: 0,
-			duration: 800
-		})
-	}, [])
+	const zoomIn = useCallback(() => { const view = mapRef.current; if (view) void view.goTo({ zoom: view.zoom + 1 }) }, [])
+	const zoomOut = useCallback(() => { const view = mapRef.current; if (view) void view.goTo({ zoom: view.zoom - 1 }) }, [])
+	const resetView = useCallback(() => { void mapRef.current?.goTo({ target: new Extent(ISRAEL_BOUNDS), rotation: 0 }) }, [])
 
 	return { containerRef, mapRef, ready, actions: { zoomIn, zoomOut, resetView } }
 }
