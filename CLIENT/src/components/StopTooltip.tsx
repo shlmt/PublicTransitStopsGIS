@@ -9,7 +9,7 @@ const StopTooltip = ({ hovered }: { hovered: Hovered | null }) => {
   return (
     <div className="tip" role="tooltip" style={{ left: x, top: y }}>
       <strong className="tip__name">{props.name}</strong>
-      <span className="tip__code">קוד תחנה {props.code}</span>
+      <span className="tip__code">קוד תחנה {props.stop_id}</span>
     </div>
   )
 }

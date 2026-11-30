@@ -1,0 +1,49 @@
+import type { FeatureCollection, Point } from 'geojson'
+
+export interface StopProperties {
+  stop_id: number
+  name: string
+}
+
+export interface StopsResponse extends FeatureCollection<
+  Point,
+  StopProperties
+> {
+  truncated: boolean
+}
+
+const CACHE_TTL_MS = 5 * 60 * 1000
+const CACHE_MAX_ENTRIES = 50
+const cache = new Map<string, { data: StopsResponse; expires: number }>()
+
+export async function fetchStops(
+  bounds: {
+    min_lon: number
+    min_lat: number
+    max_lon: number
+    max_lat: number
+  },
+  signal: AbortSignal
+): Promise<StopsResponse> {
+  const url = new URL(
+    '/stops',
+    import.meta.env.VITE_API_URL || 'http://localhost:8000'
+  )
+  for (const [key, value] of Object.entries(bounds)) {
+    url.searchParams.set(key, String(value))
+  }
+
+  const key = url.search
+  const cached = cache.get(key)
+  if (cached && cached.expires > Date.now()) return cached.data
+
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error(`Stops request failed: ${response.status}`)
+  const data = (await response.json()) as StopsResponse
+
+  // Maps iterate in insertion order, so the first key is the oldest
+  if (cache.size >= CACHE_MAX_ENTRIES)
+    cache.delete(cache.keys().next().value as string)
+  cache.set(key, { data, expires: Date.now() + CACHE_TTL_MS })
+  return data
+}

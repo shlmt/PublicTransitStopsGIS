@@ -5,11 +5,9 @@ import AddressSearch from '@/components/AddressSearch'
 import MapControls from '@/components/MapControls'
 import StopTooltip from '@/components/StopTooltip'
 
-import { MOCK_STOPS } from '@/data/mockStops'
-
 const MapView = () => {
   const { containerRef, mapRef, ready, actions } = useMap()
-  const { hovered } = useStopsLayer(mapRef, ready, MOCK_STOPS)
+  const { hovered } = useStopsLayer(mapRef, ready)
 
   return (
     <div className="map-shell">
