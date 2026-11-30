@@ -1,0 +1,136 @@
+.elevation {
+  position: absolute;
+  z-index: 2;
+  bottom: 32px;
+  right: 70px;
+  width: min(300px, calc(100% - 86px));
+  /* max-height: calc(100% - 100px); */
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--glass);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  font-size: 13px;
+}
+
+.elevation__close {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #888;
+  cursor: pointer;
+}
+
+.elevation__close:hover {
+  background: rgba(128, 128, 128, 0.12);
+  color: var(--fg);
+}
+
+.elevation__close svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+
+.elevation__close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.elevation h2 {
+  padding-left: 24px;
+  margin: 0 0 10px;
+  font-size: 17px;
+}
+
+.elevation__stops {
+  display: grid;
+  gap: 6px;
+}
+
+.elevation button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.elevation__stops button {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  text-align: right;
+}
+
+.elevation__stops button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.elevation__stops button span {
+  flex: 0 0 35px;
+  opacity: 0.7;
+}
+
+.elevation__stops button strong {
+  overflow-wrap: anywhere;
+}
+
+.elevation__hint,
+.elevation__error {
+  margin: 8px 0 0;
+}
+
+.elevation__error {
+  color: #b33131;
+}
+
+.elevation__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.elevation__actions button {
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg);
+}
+
+.elevation__actions button:first-child {
+  background: var(--accent);
+  color: #fff;
+}
+
+.elevation button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.elevation__result {
+  display: grid;
+  gap: 5px;
+  margin-top: 12px;
+  line-height: 1.5;
+}

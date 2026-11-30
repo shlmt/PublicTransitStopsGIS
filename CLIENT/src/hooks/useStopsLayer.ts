@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { watch } from '@arcgis/core/core/reactiveUtils.js'
 import type Extent from '@arcgis/core/geometry/Extent.js'
@@ -11,6 +11,11 @@ import type MapView from '@arcgis/core/views/MapView.js'
 import type { StopProperties } from '@/api/stops'
 import { fetchStops } from '@/api/stops'
 
+export interface SelectedStop extends StopProperties {
+  longitude: number
+  latitude: number
+}
+
 export interface Hovered {
   x: number
   y: number
@@ -19,9 +24,16 @@ export interface Hovered {
 
 export function useStopsLayer(
   mapRef: RefObject<MapView | null>,
-  ready: boolean
+  ready: boolean,
+  selectingStop: boolean,
+  onStopSelected: (stop: SelectedStop) => void
 ) {
   const [hovered, setHovered] = useState<Hovered | null>(null)
+  const selectionRef = useRef({ selectingStop, onStopSelected })
+
+  useEffect(() => {
+    selectionRef.current = { selectingStop, onStopSelected }
+  }, [onStopSelected, selectingStop])
 
   useEffect(() => {
     const view = mapRef.current
@@ -131,6 +143,24 @@ export function useStopsLayer(
       const current = ++sequence
       const graphic = await findGraphic(event.x, event.y)
       if (disposed || current !== sequence) return
+      const selection = selectionRef.current
+      const point = graphic?.geometry
+      if (
+        graphic &&
+        selection.selectingStop &&
+        point?.type === 'point' &&
+        point.longitude != null &&
+        point.latitude != null
+      ) {
+        selection.onStopSelected({
+          ...(graphic.attributes as StopProperties),
+          longitude: point.longitude,
+          latitude: point.latitude,
+        })
+        pinned = true
+        setActive(graphic, event.x, event.y)
+        return
+      }
       pinned = Boolean(graphic)
       setActive(graphic, event.x, event.y)
     })

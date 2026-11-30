@@ -5,11 +5,33 @@ import './MapControls.css'
 interface Props {
   actions: MapActions
   disabled?: boolean
+  elevationOpen: boolean
+  onToggleElevation: () => void
 }
 
-const MapControls = ({ actions, disabled }: Props) => {
+const MapControls = ({
+  actions,
+  disabled,
+  elevationOpen,
+  onToggleElevation,
+}: Props) => {
   return (
     <div className="controls" role="group" aria-label="פקדי מפה">
+      <div className="controls__group">
+        <button
+          className={`controls__btn${elevationOpen ? ' is-active' : ''}`}
+          onClick={onToggleElevation}
+          disabled={disabled}
+          aria-label="עלייה או ירידה בין תחנות"
+          aria-expanded={elevationOpen}
+          title="עלייה או ירידה בין תחנות"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m3 17 6-6 4 4 8-9M15 6h6v6" />
+          </svg>
+        </button>
+      </div>
+
       <div className="controls__group">
         <button
           className="controls__btn"

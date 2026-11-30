@@ -55,6 +55,11 @@
   color: var(--accent);
 }
 
+.controls__btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .controls__btn:active:not(:disabled) {
   transform: scale(0.92);
 }

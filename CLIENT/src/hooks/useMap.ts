@@ -34,6 +34,7 @@ export function useMap(): UseMapResult {
     if (!container) return
 
     const map = new ArcGISMap({
+      ground: 'world-elevation',
       basemap: new Basemap({
         baseLayers: [
           new WebTileLayer({
