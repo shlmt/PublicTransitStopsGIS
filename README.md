@@ -91,3 +91,5 @@ VITE_ARCGIS_API_KEY=your_arcgis_api_key
 ```
 
 <img width="1750" height="842" alt="image" src="https://github.com/user-attachments/assets/e5306160-7409-4ee8-80ae-619df9247e1e" />
+<img width="1312" height="893" alt="image" src="https://github.com/user-attachments/assets/5f837c7d-c7ea-47a2-b08f-b3a83565f582" />
+
