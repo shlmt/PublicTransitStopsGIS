@@ -36,6 +36,46 @@ CREATE TABLE IF NOT EXISTS stops (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS agencies (
+    agency_id   TEXT PRIMARY KEY,
+    agency_name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS routes (
+    route_id         TEXT PRIMARY KEY,
+    agency_id        TEXT NOT NULL REFERENCES agencies (agency_id),
+    route_short_name TEXT,
+    route_long_name  TEXT,
+    route_type       INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS stop_routes (
+    station_id INTEGER NOT NULL REFERENCES stops (station_id) ON DELETE CASCADE,
+    route_id   TEXT NOT NULL REFERENCES routes (route_id) ON DELETE CASCADE,
+    PRIMARY KEY (station_id, route_id)
+);
+
+CREATE TABLE IF NOT EXISTS stop_route_next_stops (
+    station_id      INTEGER NOT NULL,
+    route_id        TEXT NOT NULL,
+    next_station_id INTEGER NOT NULL,
+    PRIMARY KEY (station_id, route_id, next_station_id),
+    FOREIGN KEY (station_id, route_id)
+        REFERENCES stop_routes (station_id, route_id) ON DELETE CASCADE,
+    FOREIGN KEY (next_station_id, route_id)
+        REFERENCES stop_routes (station_id, route_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS gtfs_feed (
+    singleton       BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (singleton),
+    feed_start_date DATE NOT NULL,
+    feed_end_date   DATE NOT NULL CHECK (feed_end_date >= feed_start_date)
+);
+
+CREATE INDEX IF NOT EXISTS stop_routes_route_idx ON stop_routes (route_id, station_id);
+CREATE INDEX IF NOT EXISTS stop_route_next_reverse_idx
+    ON stop_route_next_stops (next_station_id, route_id);
+
 CREATE INDEX IF NOT EXISTS stops_geom_gix     ON stops USING GIST (geom);
 CREATE INDEX IF NOT EXISTS stops_geom_itm_gix ON stops USING GIST (geom_itm);
 CREATE INDEX IF NOT EXISTS stops_city_idx     ON stops (city_code);

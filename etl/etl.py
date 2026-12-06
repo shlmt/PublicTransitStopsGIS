@@ -1,11 +1,17 @@
-"""ETL: stations CSV (pipe-delimited) + GTFS stops.txt -> PostGIS. Idempotent upsert.
-python etl\etl.py --csv data\bus_stops_israel.csv --gtfs data\stops.txt --dsn postgresql://postgres:admin@localhost:5432/gis_stops_project
+r"""ETL: stations CSV (pipe-delimited) + GTFS stops.txt -> PostGIS. Idempotent upsert.
+.\.venv\Scripts\python.exe -u etl\etl.py --csv data\bus_stops_israel_9_11.csv --gtfs-dir data/Gtfs_10_days --dsn postgresql://postgres:admin@localhost:5432/gis_stops_project > etl_run.log 2>&1
+
+Follow progress in another terminal (Git Bash: tail -f etl_run.log; PowerShell: Get-Content etl_run.log -Wait).
+Each step prints "Starting: <step>" and "Finished: <step> (Xs)". The step that has "Starting" without "Finished" is the one running.
 """
 
 import argparse
 import csv
 import os
 import sys
+from contextlib import contextmanager
+from pathlib import Path
+from time import monotonic
 
 import psycopg
 from psycopg import sql
@@ -149,6 +155,28 @@ def copy_flexible(cur, table, path, encoding, columns, delimiter, quoted_fields=
             cp.write_row(row)
 
 
+def copy_gtfs(cur, table, path, encoding, required):
+    with open(path, encoding=encoding, newline="") as source:
+        reader = csv.reader(source, strict=True)
+        header = [column.strip() for column in next(reader)]
+        if len(header) != len(set(header)):
+            raise ValueError(f"{path}: duplicate columns")
+        missing = [column for column in required if column not in header]
+        if missing:
+            raise ValueError(f"{path}: missing columns {missing}")
+        indices = [header.index(column) for column in required]
+        stmt = sql.SQL("COPY {} ({}) FROM STDIN").format(
+            sql.Identifier(table), sql.SQL(", ").join(map(sql.Identifier, required))
+        )
+        with cur.copy(stmt) as copy:
+            for row in reader:
+                if not row:
+                    continue
+                if len(row) != len(header):
+                    raise ValueError(f"{path} line {reader.line_num}: invalid column count")
+                copy.write_row([row[index].strip() for index in indices])
+
+
 def create_text_table(cur, name, columns):
     cols = sql.SQL(", ").join(
         sql.SQL("{} TEXT").format(sql.Identifier(c)) for c in columns
@@ -189,10 +217,172 @@ def upsert(cur, table, key, cols, select, source_where="TRUE"):
     return cur.rowcount
 
 
+def assert_no_rows(cur, query, message):
+    cur.execute(query)
+    row = cur.fetchone()
+    if row:
+        raise ValueError(f"{message}: {row}")
+
+
+@contextmanager
+def report_step(label):
+    print(f"Starting: {label}", flush=True)
+    started = monotonic()
+    try:
+        yield
+    except BaseException:
+        print(f"Failed: {label} ({monotonic() - started:.1f}s)", flush=True)
+        raise
+    print(f"Finished: {label} ({monotonic() - started:.1f}s)", flush=True)
+
+
+def require_route_tables(cur):
+    tables = ["agencies", "routes", "stop_routes", "stop_route_next_stops", "gtfs_feed"]
+    cur.execute(
+        "SELECT name FROM unnest(%s::text[]) AS name WHERE to_regclass(name) IS NULL",
+        (tables,),
+    )
+    missing = [row[0] for row in cur.fetchall()]
+    if missing:
+        raise ValueError(f"Missing database tables: {', '.join(missing)}. Run db/schema.sql first.")
+
+
+def load_route_snapshot(cur, directory, encoding, persist_snapshot=True):
+    files = {
+        "agency": ["agency_id", "agency_name"],
+        "routes": ["route_id", "agency_id", "route_short_name", "route_long_name", "route_type"],
+        "trips": ["trip_id", "route_id"],
+        "stop_times": ["trip_id", "stop_id", "stop_sequence"],
+        "feed_info": ["feed_start_date", "feed_end_date"],
+    }
+    for name, columns in files.items():
+        table = f"feed_{name}"
+        with report_step(f"loading {name}.txt"):
+            create_text_table(cur, table, columns)
+            copy_gtfs(cur, table, directory / f"{name}.txt", encoding, columns)
+        print(f"Loaded {name}.txt")
+
+    for table, columns in (
+        ("gtfs_raw", "stop_id"),
+        ("feed_agency", "agency_id"),
+        ("feed_routes", "route_id"),
+        ("feed_trips", "trip_id"),
+    ):
+        with report_step(f"indexing {table}"):
+            cur.execute(f"CREATE UNIQUE INDEX ON {table} ({columns})")
+
+    checks = [
+        ("SELECT stop_id FROM gtfs_raw WHERE btrim(stop_id) = '' LIMIT 1", "Empty stop_id"),
+        ("SELECT agency_id FROM feed_agency WHERE agency_id = '' OR agency_name = '' LIMIT 1", "Invalid agency"),
+        ("SELECT route_id FROM feed_routes WHERE route_id = '' OR agency_id = '' OR route_type !~ '^[0-9]+$' LIMIT 1", "Invalid route"),
+        ("SELECT trip_id FROM feed_trips WHERE trip_id = '' OR route_id = '' LIMIT 1", "Invalid trip"),
+        ("SELECT trip_id FROM feed_stop_times WHERE trip_id = '' OR stop_id = '' OR stop_sequence !~ '^[0-9]+$' LIMIT 1", "Invalid stop time"),
+        ("SELECT r.route_id FROM feed_routes r LEFT JOIN feed_agency a USING (agency_id) WHERE a.agency_id IS NULL LIMIT 1", "Route references missing agency"),
+        ("SELECT t.trip_id FROM feed_trips t LEFT JOIN feed_routes r USING (route_id) WHERE r.route_id IS NULL LIMIT 1", "Trip references missing route"),
+        ("SELECT st.trip_id FROM feed_stop_times st LEFT JOIN feed_trips t USING (trip_id) WHERE t.trip_id IS NULL LIMIT 1", "Stop time references missing trip"),
+        ("SELECT st.stop_id FROM feed_stop_times st LEFT JOIN gtfs_raw g USING (stop_id) WHERE g.stop_id IS NULL LIMIT 1", "Stop time references missing stop"),
+    ]
+    for query, message in checks:
+        with report_step(f"checking {message}"):
+            assert_no_rows(cur, query, message)
+    with report_step("indexing stop times by trip and sequence"):
+        cur.execute("CREATE UNIQUE INDEX ON feed_stop_times (trip_id, (stop_sequence::bigint))")
+
+    cur.execute("SELECT count(*) FROM feed_feed_info")
+    if cur.fetchone()[0] != 1:
+        raise ValueError("feed_info.txt must contain exactly one row")
+    with report_step("mapping GTFS stops to stations"):
+        cur.execute("""
+        CREATE TEMP TABLE feed_stop_map ON COMMIT DROP AS
+        SELECT g.stop_id, s.station_id
+        FROM gtfs_raw g
+        JOIN merged m ON m.station_id = CASE
+            WHEN btrim(g.stop_code) ~ '^\\d+$' THEN btrim(g.stop_code)::int END
+        JOIN stops s ON s.station_id = m.station_id
+        WHERE COALESCE(NULLIF(btrim(g.location_type), ''), '0') = '0'
+          AND m.geom IS NOT NULL
+        """)
+    cur.execute("CREATE UNIQUE INDEX ON feed_stop_map (stop_id)")
+    with report_step("ordering bus stops within trips"):
+        cur.execute("""
+        CREATE TEMP TABLE feed_bus_stop_times ON COMMIT DROP AS
+        SELECT st.trip_id, t.route_id, st.stop_id,
+               lead(st.stop_id) OVER (
+                   PARTITION BY st.trip_id ORDER BY st.stop_sequence::bigint
+               ) AS next_stop_id
+        FROM feed_stop_times st
+        JOIN feed_trips t USING (trip_id)
+        JOIN feed_routes r USING (route_id)
+        WHERE r.route_type::int = 3
+        """)
+    with report_step("building stop-route links"):
+        cur.execute("""
+        CREATE TEMP TABLE feed_stop_routes ON COMMIT DROP AS
+        SELECT DISTINCT m.station_id, st.route_id
+        FROM feed_bus_stop_times st JOIN feed_stop_map m USING (stop_id)
+        """)
+    with report_step("building next-stop links"):
+        cur.execute("""
+        CREATE TEMP TABLE feed_next_stops ON COMMIT DROP AS
+        SELECT DISTINCT current_stop.station_id, st.route_id,
+                        next_stop.station_id AS next_station_id
+        FROM feed_bus_stop_times st
+        JOIN feed_stop_map current_stop ON current_stop.stop_id = st.stop_id
+        JOIN feed_stop_map next_stop ON next_stop.stop_id = st.next_stop_id
+        """)
+    with report_step("counting unmapped stop visits"):
+        cur.execute("""
+        SELECT count(DISTINCT st.stop_id), count(*)
+        FROM feed_bus_stop_times st
+        LEFT JOIN feed_stop_map m USING (stop_id)
+        WHERE m.stop_id IS NULL
+        """)
+    unmapped_stops, unmapped_visits = cur.fetchone()
+    print(f"Unmapped bus stop IDs: {unmapped_stops}; stop visits: {unmapped_visits}")
+    with report_step("counting unmapped consecutive stop visits"):
+        cur.execute("""
+        SELECT count(*) FROM feed_bus_stop_times st
+        LEFT JOIN feed_stop_map current_stop ON current_stop.stop_id = st.stop_id
+        LEFT JOIN feed_stop_map next_stop ON next_stop.stop_id = st.next_stop_id
+        WHERE st.next_stop_id IS NOT NULL
+          AND (current_stop.stop_id IS NULL OR next_stop.stop_id IS NULL)
+        """)
+    print(f"Unmapped consecutive stop visits: {cur.fetchone()[0]}")
+
+    if not persist_snapshot:
+        return
+
+    cur.execute("DELETE FROM stop_routes")
+    cur.execute("DELETE FROM routes")
+    cur.execute("DELETE FROM agencies")
+    cur.execute("DELETE FROM gtfs_feed")
+    cur.execute("INSERT INTO agencies SELECT agency_id, agency_name FROM feed_agency")
+    cur.execute("""
+        INSERT INTO routes (route_id, agency_id, route_short_name, route_long_name, route_type)
+        SELECT route_id, agency_id, NULLIF(route_short_name, ''),
+               NULLIF(route_long_name, ''), route_type::int
+        FROM feed_routes WHERE route_type::int = 3
+    """)
+    cur.execute("INSERT INTO stop_routes SELECT station_id, route_id FROM feed_stop_routes")
+    print(f"stop_routes: {cur.rowcount} links")
+    cur.execute("""
+        INSERT INTO stop_route_next_stops (station_id, route_id, next_station_id)
+        SELECT station_id, route_id, next_station_id FROM feed_next_stops
+    """)
+    print(f"stop_route_next_stops: {cur.rowcount} links")
+    cur.execute("""
+        INSERT INTO gtfs_feed (feed_start_date, feed_end_date)
+        SELECT NULLIF(feed_start_date, '')::date, NULLIF(feed_end_date, '')::date
+        FROM feed_feed_info
+    """)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--csv", required=True)
-    ap.add_argument("--gtfs", required=True)
+    gtfs = ap.add_mutually_exclusive_group(required=True)
+    gtfs.add_argument("--gtfs")
+    gtfs.add_argument("--gtfs-dir", type=Path)
     ap.add_argument("--dsn", default=os.environ.get("DATABASE_URL"))
     ap.add_argument("--csv-encoding", default="utf-8-sig")
     ap.add_argument("--gtfs-encoding", default="utf-8-sig")
@@ -205,13 +395,16 @@ def main():
     if not args.dsn:
         sys.exit("Missing --dsn or environment variable DATABASE_URL")
 
-    gtfs_header = read_header(args.gtfs, args.gtfs_encoding, ",")
+    gtfs_path = args.gtfs_dir / "stops.txt" if args.gtfs_dir else args.gtfs
+    gtfs_header = read_header(gtfs_path, args.gtfs_encoding, ",")
     missing = [c for c in GTFS_REQUIRED if c not in gtfs_header]
     if missing:
         sys.exit(f"Missing GTFS columns: {missing}")
     gtfs_cols = gtfs_header + [c for c in GTFS_KNOWN if c not in gtfs_header]
 
     with psycopg.connect(args.dsn) as conn, conn.cursor() as cur:  # one transaction
+        if args.gtfs_dir:
+            require_route_tables(cur)
         # 1. Raw loading
         create_text_table(cur, "csv_raw", CSV_COLS)
         copy_flexible(
@@ -224,15 +417,18 @@ def main():
             quoted_fields=True,
         )
         create_text_table(cur, "gtfs_raw", gtfs_cols)
-        copy_flexible(
-            cur,
-            "gtfs_raw",
-            args.gtfs,
-            args.gtfs_encoding,
-            gtfs_header,
-            ",",
-            quoted_fields=False,
-        )
+        if args.gtfs_dir:
+            copy_gtfs(cur, "gtfs_raw", gtfs_path, args.gtfs_encoding, gtfs_header)
+        else:
+            copy_flexible(
+                cur,
+                "gtfs_raw",
+                gtfs_path,
+                args.gtfs_encoding,
+                gtfs_header,
+                ",",
+                quoted_fields=False,
+            )
 
         # 2. Cleaning, type conversion, de-duplication
         cur.execute(CLEAN_CSV)
@@ -308,11 +504,25 @@ def main():
         )  # Placeholder for future use
         print(f"stops: {n} lines inserted/updated")
 
+        if args.gtfs_dir:
+            load_route_snapshot(cur, args.gtfs_dir, args.gtfs_encoding)
+
         if args.prune:
+            if not args.gtfs_dir:
+                assert_no_rows(cur, """
+                    SELECT sr.station_id FROM stop_routes sr
+                    WHERE sr.station_id NOT IN (
+                        SELECT station_id FROM merged WHERE geom IS NOT NULL
+                    ) LIMIT 1
+                """, "Cannot prune linked stops without a complete GTFS feed")
             cur.execute(
                 "DELETE FROM stops WHERE station_id NOT IN (SELECT station_id FROM merged WHERE geom IS NOT NULL)"
             )
             print(f"stops: {cur.rowcount} lines deleted")
+
+            print("Committing transaction...", flush=True)
+
+            print("ETL completed and committed.", flush=True)
 
 
 if __name__ == "__main__":

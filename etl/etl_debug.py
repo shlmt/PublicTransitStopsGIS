@@ -7,8 +7,11 @@ and shows the first 20 lines of each step.
 no writing to the fixed tables in the database.
 """
 
+import argparse
+import os
+from pathlib import Path
+
 import psycopg
-from psycopg import sql
 
 from etl import (
     CSV_COLS,
@@ -19,16 +22,26 @@ from etl import (
     CLEAN_GTFS,
     MERGED,
     STOP_COLS,
-    read_header,copy_flexible,
+    read_header,
+    copy_flexible,
+    copy_gtfs,
     create_text_table,
-    STOP_COLS,
-    MERGED,
+    load_route_snapshot,
 )
 
 # settings
-CSV_PATH = "data/bus_stops_israel.csv"
-GTFS_PATH = "data/stops.txt"
-DSN = "postgresql://postgres:PASSWORD@localhost:5432/gis_stops_project"
+parser = argparse.ArgumentParser(description="Visual step-by-step ETL debugger")
+parser.add_argument("--csv", default="data/bus_stops_israel.csv")
+parser.add_argument("--gtfs-dir", type=Path, default=Path("data/Gtfs_10_days"))
+parser.add_argument("--dsn", default=os.environ.get("DATABASE_URL"))
+parser.add_argument("--csv-encoding", default="utf-8-sig")
+parser.add_argument("--gtfs-encoding", default="utf-8-sig")
+args = parser.parse_args()
+if not args.dsn:
+    parser.error("Missing --dsn or DATABASE_URL")
+
+CSV_PATH = args.csv
+GTFS_DIR = args.gtfs_dir
 
 LIMIT = 20
 
@@ -52,7 +65,8 @@ def show(cur, title, query):
 
 # %% 1. reading file headers
 
-gtfs_header = read_header(GTFS_PATH, "utf-8-sig", ",")
+gtfs_path = GTFS_DIR / "stops.txt"
+gtfs_header = read_header(gtfs_path, args.gtfs_encoding, ",")
 
 missing = [c for c in GTFS_REQUIRED if c not in gtfs_header]
 if missing:
@@ -68,22 +82,19 @@ print("GTFS columns:", gtfs_header)
 
 # %% 2. raw loading into TEMP tables
 
-conn = psycopg.connect(DSN)
+conn = psycopg.connect(args.dsn)
 cur = conn.cursor()
 
 try:
     create_text_table(cur, "csv_raw", CSV_COLS)
 
     copy_flexible(
-        cur, "csv_raw", CSV_PATH, "utf-8-sig", CSV_COLS, "|", quoted_fields=True
+        cur, "csv_raw", CSV_PATH, args.csv_encoding, CSV_COLS, "|", quoted_fields=True
     )
 
     create_text_table(cur, "gtfs_raw", gtfs_cols)
 
-    copy_flexible(
-        cur, "gtfs_raw", GTFS_PATH,
-        "utf-8-sig", gtfs_header, ",", quoted_fields=False
-    )
+    copy_gtfs(cur, "gtfs_raw", gtfs_path, args.gtfs_encoding, gtfs_header)
 
     show(cur, "CSV RAW – row stations data",
          "SELECT * FROM csv_raw LIMIT 20")
@@ -204,6 +215,26 @@ try:
             LIMIT 20
         """
     )
+
+    print("\nStep 9. Route snapshot (temporary only)")
+    load_route_snapshot(cur, GTFS_DIR, args.gtfs_encoding, persist_snapshot=False)
+
+    show(cur, "AGENCIES - temporary preview",
+         "SELECT * FROM feed_agency LIMIT 20")
+    show(cur, "BUS ROUTES - temporary preview",
+         "SELECT * FROM feed_routes WHERE route_type::int = 3 LIMIT 20")
+    show(cur, "STOP ROUTES - temporary preview",
+         "SELECT * FROM feed_stop_routes LIMIT 20")
+    show(cur, "NEXT STOPS - temporary preview",
+         "SELECT * FROM feed_next_stops LIMIT 20")
+
+    cur.execute("SELECT count(*) FROM feed_stop_routes")
+    stop_route_count = cur.fetchone()[0]
+    cur.execute("SELECT count(*) FROM feed_next_stops")
+    next_stop_count = cur.fetchone()[0]
+    print("\nRoute summary:")
+    print(f"Stop-route links: {stop_route_count}")
+    print(f"Next-stop links: {next_stop_count}")
 
     print("\nPipeline Debug finished successfully.")
     print("No writing to the permanent tables was performed.")
