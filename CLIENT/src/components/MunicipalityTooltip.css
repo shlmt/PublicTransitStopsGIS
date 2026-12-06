@@ -1,0 +1,5 @@
+/* Base look comes from StopTooltip.css (.tip). This one only follows the pointer:
+   it must not take the mouse, or it would flicker under it. */
+.tip.tip--passive {
+  pointer-events: none;
+}

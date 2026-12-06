@@ -1,0 +1,166 @@
+/* Opens to the left of the controls column (right: 16px + 44px buttons + gap) */
+.layers {
+  position: absolute;
+  right: 72px;
+  bottom: 32px;
+  z-index: 2;
+  width: 250px;
+  color: var(--fg);
+  background: var(--glass);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  animation: layers-in 0.16s ease-out;
+}
+
+@keyframes layers-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
+.layers__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.layers__header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.layers__close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.layers__close:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.layers__close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.layers__list {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+}
+
+.layers__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.layers__item:hover {
+  background: var(--accent-soft);
+}
+
+.layers__swatch {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+}
+
+.layers__swatch--boundary {
+  border: 2px solid #0b6b5d;
+  border-radius: 6px;
+  background: rgba(11, 107, 93, 0.1);
+}
+
+.layers__swatch--count {
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #0b6b5d;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+.layers__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.layers__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.layers__hint {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* On/off switch */
+.layers__switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.4);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.layers__switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s;
+}
+
+.layers__switch:checked {
+  background: var(--accent);
+}
+
+/* RTL: "on" moves the knob to the left */
+.layers__switch:checked::after {
+  transform: translateX(-14px);
+}
+
+.layers__switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

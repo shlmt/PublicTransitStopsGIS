@@ -1,0 +1,228 @@
+/* Top right, above the map controls (which sit at the bottom right) */
+.city {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  width: 300px;
+  max-width: calc(100% - 32px);
+  /* leaves room for the controls column below */
+  max-height: max(220px, calc(100% - 308px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 16px 16px 14px;
+  color: var(--fg);
+  background: var(--glass);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: city-in 0.18s ease-out;
+}
+
+@keyframes city-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+.city__close {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.city__close:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.city__close svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.city__status {
+  margin: 8px 0;
+  opacity: 0.7;
+}
+
+.city__title {
+  margin: 0 0 2px;
+  padding-left: 30px; /* clear of the close button */
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.city__subtitle {
+  margin: 0;
+  opacity: 0.75;
+}
+
+/* Key figures */
+.city__stats {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 4px;
+}
+
+.city__stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 4px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+}
+
+.city__stat strong {
+  font-size: 20px;
+  line-height: 1.15;
+  color: var(--accent);
+}
+
+.city__stat span {
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.city__section {
+  margin-top: 14px;
+}
+
+.city__section h3 {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  opacity: 0.65;
+}
+
+/* Station types: name and count, with a share bar under them */
+.city__bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+}
+
+.city__bars li {
+  display: contents;
+}
+
+.city__bar-count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.city__bar-track {
+  grid-column: 1 / -1;
+  height: 4px;
+  margin-bottom: 6px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.city__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+/* Operators */
+.city__operators {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.city__operators li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 8px;
+  align-items: center;
+}
+
+.city__dot {
+  grid-row: span 2;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.city__operator-name {
+  font-weight: 600;
+}
+
+.city__operator-meta {
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.city__more {
+  margin-top: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.city__more:hover {
+  text-decoration: underline;
+}
+
+/* Facts */
+.city__facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+}
+
+.city__facts dt {
+  opacity: 0.7;
+}
+
+.city__facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.city__en {
+  text-align: right;
+}
+
+.city :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

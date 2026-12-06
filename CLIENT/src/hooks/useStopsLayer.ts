@@ -10,6 +10,7 @@ import type MapView from '@arcgis/core/views/MapView.js'
 
 import type { StopProperties } from '@/api/stops'
 import { fetchStops } from '@/api/stops'
+import { STOPS_MIN_ZOOM } from '@/config/map'
 
 export interface SelectedStop extends StopProperties {
   longitude: number
@@ -79,7 +80,7 @@ export function useStopsLayer(
       pinned = false
       setActive(null)
 
-      if (view.zoom < 16) {
+      if (view.zoom < STOPS_MIN_ZOOM) {
         layer.removeAll()
         return
       }
@@ -142,7 +143,7 @@ export function useStopsLayer(
     }
     refreshRef.current = updateStops
     const navigation = watch(
-      () => [view.stationary, view.zoom >= 16],
+      () => [view.stationary, view.zoom >= STOPS_MIN_ZOOM],
       updateStops,
       { initial: true }
     )

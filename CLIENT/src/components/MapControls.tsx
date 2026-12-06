@@ -7,6 +7,8 @@ interface Props {
   disabled?: boolean
   elevationOpen: boolean
   onToggleElevation: () => void
+  layersOpen: boolean
+  onToggleLayers: () => void
 }
 
 const MapControls = ({
@@ -14,10 +16,24 @@ const MapControls = ({
   disabled,
   elevationOpen,
   onToggleElevation,
+  layersOpen,
+  onToggleLayers,
 }: Props) => {
   return (
     <div className="controls" role="group" aria-label="פקדי מפה">
       <div className="controls__group">
+        <button
+          className={`controls__btn${layersOpen ? ' is-active' : ''}`}
+          onClick={onToggleLayers}
+          disabled={disabled}
+          aria-label="שכבות"
+          aria-expanded={layersOpen}
+          title="שכבות"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 3 9 5-9 5-9-5 9-5ZM3 13l9 5 9-5" />
+          </svg>
+        </button>
         <button
           className={`controls__btn${elevationOpen ? ' is-active' : ''}`}
           onClick={onToggleElevation}

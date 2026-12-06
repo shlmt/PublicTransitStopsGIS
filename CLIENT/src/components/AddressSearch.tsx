@@ -5,6 +5,7 @@ import '@arcgis/map-components/components/arcgis-search'
 
 import Extent from '@arcgis/core/geometry/Extent.js'
 import Point from '@arcgis/core/geometry/Point.js'
+import type Polygon from '@arcgis/core/geometry/Polygon.js'
 import Graphic from '@arcgis/core/Graphic.js'
 import type MapView from '@arcgis/core/views/MapView.js'
 import LocatorSearchSource from '@arcgis/core/widgets/Search/LocatorSearchSource.js'
@@ -20,6 +21,9 @@ interface Props {
   mapRef: RefObject<MapView | null>
   ready: boolean
   onStopFound: (stopId: number) => void
+  /** Highlights the city's boundary and returns it for the map to fit, or null if unknown */
+  onCityFound: (cityCode: number) => Polygon | null
+  onCleared: () => void
 }
 
 const STOP_ZOOM_SCALE = 2000
@@ -79,7 +83,10 @@ const createStopsAndCitiesSource = () => {
           ymax,
           spatialReference: { wkid: 4326 },
         })
-        const graphic = new Graphic({ geometry: extent.center })
+        const graphic = new Graphic({
+          geometry: extent.center,
+          attributes: { city_code: hit.id },
+        })
         return [
           {
             name: hit.name,
@@ -120,7 +127,13 @@ const createAddressSource = () =>
     minSuggestCharacters: 3,
   })
 
-const AddressSearch = ({ mapRef, ready, onStopFound }: Props) => {
+const AddressSearch = ({
+  mapRef,
+  ready,
+  onStopFound,
+  onCityFound,
+  onCleared,
+}: Props) => {
   const containerRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -148,17 +161,23 @@ const AddressSearch = ({ mapRef, ready, onStopFound }: Props) => {
           source: { name?: string }
         }>
       ).detail
+      onCleared() // a new result replaces the previous city highlight
       if (source.name !== SOURCE_NAME) return
-      const stopId = (result.target.attributes as { stop_id?: number } | null)
-        ?.stop_id
-      if (stopId != null) onStopFound(stopId)
+      const attributes = result.target.attributes as {
+        stop_id?: number
+        city_code?: number
+      } | null
+      if (attributes?.stop_id != null) onStopFound(attributes.stop_id)
+      // A city with a known boundary is framed by it; otherwise by the extent of its stops
+      const boundary =
+        attributes?.city_code != null ? onCityFound(attributes.city_code) : null
       void view.goTo(
-        result.extent
-          ? result.extent
-          : { target: result.target, scale: STOP_ZOOM_SCALE }
+        boundary ??
+          result.extent ?? { target: result.target, scale: STOP_ZOOM_SCALE }
       )
     }
     search.addEventListener('arcgisSelectResult', onSelect)
+    search.addEventListener('arcgisSearchClear', onCleared)
     // The clear button is rendered inside nested shadow roots and recreated on re-render,
     // so re-check periodically. Its ArcGIS title is replaced with a Hebrew aria-label.
     const findDeep = (root: ParentNode, selector: string): Element | null => {
@@ -184,9 +203,10 @@ const AddressSearch = ({ mapRef, ready, onStopFound }: Props) => {
     return () => {
       window.clearInterval(fixTimer)
       search.removeEventListener('arcgisSelectResult', onSelect)
+      search.removeEventListener('arcgisSearchClear', onCleared)
       search.remove()
     }
-  }, [mapRef, ready, onStopFound])
+  }, [mapRef, ready, onStopFound, onCityFound, onCleared])
 
   return <div ref={containerRef} className="address-search" />
 }
