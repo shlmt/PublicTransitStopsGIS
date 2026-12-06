@@ -4,6 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { watch } from '@arcgis/core/core/reactiveUtils.js'
 import Point from '@arcgis/core/geometry/Point.js'
 import Polygon from '@arcgis/core/geometry/Polygon.js'
+import {
+  geographicToWebMercator,
+  webMercatorToGeographic,
+} from '@arcgis/core/geometry/support/webMercatorUtils.js'
 import Graphic from '@arcgis/core/Graphic.js'
 import FeatureLayer from '@arcgis/core/layers/FeatureLayer.js'
 import GraphicsLayer from '@arcgis/core/layers/GraphicsLayer.js'
@@ -38,6 +42,19 @@ interface PlaceAttributes {
   name: string
   kind: string
   stop_count: number
+}
+
+/** A stop-count circle as the pointer tests see it: where it is and how big it is drawn */
+interface Circle extends PlaceAttributes {
+  point: Point // Web Mercator, so the view can place it on screen
+  radius: number // screen pixels
+}
+
+/** A boundary as the pointer tests see it */
+interface Shape {
+  id: string
+  polygon: Polygon
+  area: number // extent area, only to prefer the smaller of nested boundaries
 }
 
 export interface MunicipalityLayersVisibility {
@@ -75,7 +92,33 @@ const boundaryRenderer = new UniqueValueRenderer({
   ],
 })
 
-// --- Stop counts: a circle at the visual center of each boundary, the number inside ---
+// --- Stop counts: a circle at the label point of each boundary, the number inside ---
+// Marker sizes are in points. The pointer tests below need the drawn size too, so both use this.
+const CIRCLE_SIZE_STOPS = [
+  { value: 1, size: 20 },
+  { value: 100, size: 25 },
+  { value: 1000, size: 32 },
+  { value: 2500, size: 36 },
+]
+const PT_TO_PX = 4 / 3
+const HIT_SLACK_PX = 2 // forgiving: a circle is a small target
+
+const circleRadiusPx = (count: number) => {
+  const stops = CIRCLE_SIZE_STOPS
+  let size = stops[stops.length - 1].size
+  if (count <= stops[0].value) size = stops[0].size
+  else
+    for (let i = 1; i < stops.length; i++) {
+      if (count <= stops[i].value) {
+        const [a, b] = [stops[i - 1], stops[i]]
+        size =
+          a.size + ((b.size - a.size) * (count - a.value)) / (b.value - a.value)
+        break
+      }
+    }
+  return (size * PT_TO_PX) / 2 + HIT_SLACK_PX
+}
+
 const circle = (rgb: Rgb) =>
   new SimpleMarkerSymbol({
     style: 'circle',
@@ -93,16 +136,7 @@ const countsRenderer = new UniqueValueRenderer({
   ],
   // Bigger places get a bigger circle; 4 digits still fit in the largest one
   visualVariables: [
-    {
-      type: 'size',
-      field: 'stop_count',
-      stops: [
-        { value: 1, size: 20 },
-        { value: 100, size: 25 },
-        { value: 1000, size: 32 },
-        { value: 2500, size: 36 },
-      ],
-    },
+    { type: 'size', field: 'stop_count', stops: CIRCLE_SIZE_STOPS },
   ],
 })
 
@@ -191,6 +225,8 @@ export function useMunicipalitiesLayer(
         if (disposed) return
         const polygonGraphics: Graphic[] = []
         const countGraphics: Graphic[] = []
+        const circles: Circle[] = []
+        const shapes: Shape[] = []
         data.features.forEach(({ geometry, properties: p }, index) => {
           if (!geometry) return
           const polygon = toPolygon(geometry.coordinates)
@@ -208,7 +244,29 @@ export function useMunicipalitiesLayer(
             stop_count: p.stop_count,
           }
           polygonGraphics.push(new Graphic({ geometry: polygon, attributes }))
-          if (p.stop_count > 0)
+          const extent = polygon.extent
+          shapes.push({
+            id: p.id,
+            polygon,
+            area: extent
+              ? (extent.xmax - extent.xmin) * (extent.ymax - extent.ymin)
+              : 0,
+          })
+          if (p.stop_count > 0) {
+            circles.push({
+              id: p.id,
+              name: p.name,
+              kind: p.kind,
+              stop_count: p.stop_count,
+              point: geographicToWebMercator(
+                new Point({
+                  longitude: p.label[0],
+                  latitude: p.label[1],
+                  spatialReference: WGS84,
+                })
+              ) as Point,
+              radius: circleRadiusPx(p.stop_count),
+            })
             countGraphics.push(
               new Graphic({
                 geometry: new Point({
@@ -225,7 +283,10 @@ export function useMunicipalitiesLayer(
                 },
               })
             )
+          }
         })
+        // Smallest first: a city inside a regional council must win over the council
+        shapes.sort((a, b) => a.area - b.area)
 
         const fields = [
           { name: 'oid', type: 'oid' as const },
@@ -281,67 +342,85 @@ export function useMunicipalitiesLayer(
         applyRef.current = apply
         handles.push(watch(() => view.zoom, apply, { initial: true }))
 
-        const findPlace = async (
-          x: number,
-          y: number,
-          include: FeatureLayer[]
-        ) => {
-          const result = await view.hitTest({ x, y }, { include })
-          const hit = result.results.find((item) => item.type === 'graphic')
-          return hit?.type === 'graphic'
-            ? (hit.graphic.attributes as PlaceAttributes)
-            : null
+        // The pointer tests are plain geometry on data we already hold. ArcGIS's own hitTest
+        // took 0.3 to 1 s per call (even on empty map), which made the tooltip lag.
+        const circleAt = (x: number, y: number): Circle | null => {
+          let best: Circle | null = null
+          let bestScore = Infinity
+          for (const circle of circles) {
+            const screen = view.toScreen(circle.point)
+            if (!screen) continue
+            const score = Math.hypot(screen.x - x, screen.y - y) / circle.radius
+            if (score <= 1 && score < bestScore) {
+              best = circle
+              bestScore = score
+            }
+          }
+          return best
+        }
+        const boundaryAt = (x: number, y: number): string | null => {
+          const mapPoint = view.toMap({ x, y })
+          if (!mapPoint) return null
+          const point = webMercatorToGeographic(mapPoint) as Point
+          const shape = shapes.find(
+            ({ polygon }) =>
+              polygon.extent?.contains(point) && polygon.contains(point)
+          )
+          return shape?.id ?? null
         }
 
         // Zoomed out, a click on a boundary or its circle opens the info panel and fits the map
         // to it; a click on empty map closes it. Zoomed in, clicks belong to the stops.
-        let clickSequence = 0
         handles.push(
-          view.on('click', async (event) => {
+          view.on('click', (event) => {
             if (view.zoom >= STOPS_MIN_ZOOM) return
-            const current = ++clickSequence
-            const place = await findPlace(event.x, event.y, [
-              countsLayer,
-              boundaryLayer,
-            ])
-            if (disposed || current !== clickSequence) return
-            const polygon = place && polygonsByIdRef.current.get(place.id)
+            const id =
+              (countsLayer.visible && circleAt(event.x, event.y)?.id) ||
+              (boundaryLayer.visible && boundaryAt(event.x, event.y)) ||
+              null
+            const polygon = id ? polygonsByIdRef.current.get(id) : null
             highlight(polygon ?? null)
-            setSelected(place && polygon ? { id: place.id } : null)
+            setSelected(id && polygon ? { id } : null)
             if (polygon) void view.goTo({ target: polygon }, { duration: 700 })
           })
         )
 
-        // Hovering a circle tells which place it belongs to (the circle has no name of its own)
-        let hoverSequence = 0
+        // Hovering a circle tells which place it belongs to (the circle has no name of its own).
+        // At most one test per frame, however fast the pointer moves.
+        let frame = 0
+        let pointer: { x: number; y: number } | null = null
+        const hover = () => {
+          frame = 0
+          if (!pointer || !countsLayer.visible) return
+          const circle = circleAt(pointer.x, pointer.y)
+          if (view.container)
+            view.container.style.cursor = circle ? 'pointer' : ''
+          setCircleTip(
+            circle
+              ? {
+                  x: pointer.x,
+                  y: pointer.y,
+                  name: circle.name,
+                  kind: circle.kind,
+                  stop_count: circle.stop_count,
+                }
+              : null
+          )
+        }
         const hideTip = () => {
-          hoverSequence++
+          pointer = null
           if (view.container) view.container.style.cursor = ''
           setCircleTip(null)
         }
         handles.push(
-          view.on('pointer-move', async (event) => {
-            if (!countsLayer.visible) return
-            const current = ++hoverSequence
-            const place = await findPlace(event.x, event.y, [countsLayer])
-            if (disposed || current !== hoverSequence) return
-            if (view.container)
-              view.container.style.cursor = place ? 'pointer' : ''
-            setCircleTip(
-              place
-                ? {
-                    x: event.x,
-                    y: event.y,
-                    name: place.name,
-                    kind: place.kind,
-                    stop_count: place.stop_count,
-                  }
-                : null
-            )
+          view.on('pointer-move', (event) => {
+            pointer = { x: event.x, y: event.y }
+            frame ||= requestAnimationFrame(hover)
           }),
           view.on('pointer-leave', hideTip),
           view.on('drag', hideTip),
-          view.on('mouse-wheel', hideTip)
+          view.on('mouse-wheel', hideTip),
+          { remove: () => cancelAnimationFrame(frame) }
         )
       })
       .catch((error: unknown) => {

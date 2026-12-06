@@ -58,7 +58,6 @@ export const placeKey = (place: PlaceRef) =>
 
 export interface MunicipalitySummary {
   name: string
-  name_en: string | null
   kind: MunicipalityKind | null
   parent_name: string | null
   city_code: number | null

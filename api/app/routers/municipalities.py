@@ -94,7 +94,7 @@ SELECT json_build_object(
 """
 
 SQL_META_BOUNDARY = """
-SELECT m.name, m.name_en, m.kind, m.parent_name, m.city_code,
+SELECT m.name, m.kind, m.parent_name, m.city_code,
        ST_Area(m.geom_itm) / 1e6, ma.name
 FROM municipalities m
 LEFT JOIN cities c ON c.code = m.city_code
@@ -102,7 +102,7 @@ LEFT JOIN metropolitan_areas ma ON ma.code = c.metropolitan_code
 WHERE m.id = %s
 """
 SQL_META_CITY = """
-SELECT c.name, NULL, NULL, NULL, c.code, NULL::float, ma.name
+SELECT c.name, NULL, NULL, c.code, NULL::float, ma.name
 FROM cities c
 LEFT JOIN metropolitan_areas ma ON ma.code = c.metropolitan_code
 WHERE c.code = %s
@@ -155,13 +155,12 @@ def municipality_summary(
     ).fetchone()
     if meta is None:
         raise HTTPException(404, "המקום לא נמצא")
-    name, name_en, kind, parent_name, code, area_km2, metro = meta
+    name, kind, parent_name, code, area_km2, metro = meta
 
     selection = SEL_BY_BOUNDARY if boundary_id is not None else SEL_BY_CITY
     summary = conn.execute(SQL_SUMMARY.format(selection=selection), params).fetchone()[0]
     result = {
         "name": name,
-        "name_en": name_en,
         "kind": kind,
         "parent_name": parent_name,
         "city_code": code,
