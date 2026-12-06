@@ -33,6 +33,9 @@ const agencyColor = (name: string) =>
   AGENCY_COLORS[name] ??
   `hsl(${[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0)} 55% 38%)`
 
+// station_types.code of a regular bus stop; any other type is labeled in the tooltip
+const REGULAR_STOP_TYPE = 1
+
 const StopTooltip = ({ hovered }: { hovered: Hovered | null }) => {
   const stopId = hovered?.pinned ? hovered.props.stop_id : null
   const [result, setResult] = useState<{
@@ -58,6 +61,11 @@ const StopTooltip = ({ hovered }: { hovered: Hovered | null }) => {
   return (
     <div className="tip" role="tooltip" style={{ left: x, top: y }}>
       <strong className="tip__name">{props.name}</strong>
+      {props.station_type_code != null &&
+        props.station_type_code !== REGULAR_STOP_TYPE &&
+        props.station_type_name && (
+          <span className="tip__type">{props.station_type_name}</span>
+        )}
       <span className="tip__code">קוד תחנה {props.stop_id}</span>
       {stopId != null && !current && (
         <span className="tip__status">טוען קווים…</span>

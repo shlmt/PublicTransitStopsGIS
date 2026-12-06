@@ -24,6 +24,10 @@
 .tip__name {
   font-weight: 600;
 }
+.tip__type {
+  font-weight: 600;
+  color: var(--accent);
+}
 .tip__code {
   opacity: 0.7;
 }

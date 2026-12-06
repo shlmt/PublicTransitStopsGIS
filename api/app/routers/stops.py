@@ -14,11 +14,16 @@ Lat = Annotated[float, Query(ge=29.0, le=33.5)]
 SQL_BBOX = """
 SELECT json_build_object(
          'type', 'Feature',
-         'id', station_id,
-         'geometry', ST_AsGeoJSON(geom)::json,
-         'properties', json_build_object('stop_id', station_id, 'name', station_name))
-FROM stops
-WHERE geom && ST_MakeEnvelope(%s, %s, %s, %s, 4326)
+         'id', s.station_id,
+         'geometry', ST_AsGeoJSON(s.geom)::json,
+         'properties', json_build_object(
+             'stop_id', s.station_id,
+             'name', s.station_name,
+             'station_type_code', s.station_type_code,
+             'station_type_name', t.name))
+FROM stops s
+LEFT JOIN station_types t ON t.code = s.station_type_code
+WHERE s.geom && ST_MakeEnvelope(%s, %s, %s, %s, 4326)
 LIMIT %s
 """
 

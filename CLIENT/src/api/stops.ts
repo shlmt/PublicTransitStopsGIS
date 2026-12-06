@@ -3,6 +3,8 @@ import type { FeatureCollection, Point } from 'geojson'
 export interface StopProperties {
   stop_id: number
   name: string
+  station_type_code: number | null
+  station_type_name: string | null
 }
 
 export interface StopsResponse extends FeatureCollection<
