@@ -10,7 +10,7 @@ import StopTooltip from '@/components/StopTooltip'
 const MapView = () => {
   const { containerRef, mapRef, ready, actions } = useMap()
   const elevation = useElevationComparison(mapRef, ready)
-  const { hovered } = useStopsLayer(
+  const { hovered, focusStop } = useStopsLayer(
     mapRef,
     ready,
     elevation.selectionTarget !== null,
@@ -20,7 +20,7 @@ const MapView = () => {
   return (
     <div className="map-shell">
       <div ref={containerRef} className="map" />
-      <AddressSearch mapRef={mapRef} ready={ready} />
+      <AddressSearch mapRef={mapRef} ready={ready} onStopFound={focusStop} />
       <StopTooltip hovered={hovered} />
       <MapControls
         actions={actions}

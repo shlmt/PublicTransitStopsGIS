@@ -4,9 +4,36 @@
   left: 16px;
   z-index: 2;
   width: min(360px, calc(100% - 32px));
+  direction: rtl;
 }
-/* 
-if wanted search interface fully styled,
-need to build input and dropdown in React and connect them to geocoding service
-instead of using the ready-made widget.
-*/
+
+/* Match the glass look of the tooltip and map controls (see index.css variables) */
+.address-search arcgis-search {
+  width: 100%;
+  --calcite-color-brand: var(--accent);
+  --calcite-color-brand-hover: var(--accent);
+  --calcite-color-brand-press: var(--accent);
+  --calcite-color-text-1: var(--fg);
+  --calcite-color-text-2: var(--fg);
+  --calcite-color-text-3: var(--fg);
+  --calcite-color-foreground-1: var(--glass);
+  --calcite-color-foreground-2: var(--accent-soft);
+  --calcite-color-foreground-3: var(--accent-soft);
+  --calcite-color-border-1: var(--border);
+  --calcite-color-border-2: var(--border);
+  --calcite-color-border-3: var(--border);
+  --calcite-corner-radius: 12px;
+  --calcite-font-family: system-ui, 'Segoe UI', Arial, sans-serif;
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  overflow: hidden;
+}
+
+.address-search arcgis-search,
+.address-search arcgis-search::part(container) {
+  --arcgis-search-width: 100%;
+  inline-size: 100%;
+  max-inline-size: none;
+}

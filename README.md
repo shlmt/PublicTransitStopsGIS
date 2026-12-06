@@ -12,7 +12,8 @@ Designed for high-performance spatial querying, large-scale data ingestion, and 
 - **Dual-Coordinate Spatial Architecture:** Maintains dual geometries (`WGS 84 / EPSG:4326` for visualization & web mapping, `Israel TM / EPSG:2039` for meter-accurate distance and buffer calculations) with GiST indexing.
 - **Network Graph Foundations:** Maps transit route topology, transit agencies, and consecutive stop sequences across the entire national network.
 - **High-Performance Spatial API:** Asynchronous REST API delivering indexed spatial queries, filtering, and stop metadata with sub-second response times.
-- **Interactive Geospatial Web App:** Modern, responsive mapping client built with ArcGIS SDK, featuring custom tooltips, elevation profiling, and address geocoding.
+- **Unified Israel-Only Search:** One search box for stop names, station numbers, and cities from DB, with optional address and street geocoding through the ArcGIS World Geocoder restricted to Israel.
+- **Interactive Geospatial Web App:** Modern, responsive mapping client built with ArcGIS SDK, featuring custom tooltips, elevation profiling, and the unified search.
 
 ---
 
@@ -83,4 +84,10 @@ cd client
 npm install
 npm run dev
 ```
+
+**Optional: address search.** Create `client/.env.local` (see `client/.env.example`):
+```
+VITE_ARCGIS_API_KEY=your_arcgis_api_key
+```
+
 <img width="1750" height="842" alt="image" src="https://github.com/user-attachments/assets/e5306160-7409-4ee8-80ae-619df9247e1e" />

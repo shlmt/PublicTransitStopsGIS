@@ -1,5 +1,5 @@
 import type { RefObject } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { watch } from '@arcgis/core/core/reactiveUtils.js'
 import type Extent from '@arcgis/core/geometry/Extent.js'
@@ -31,6 +31,9 @@ export function useStopsLayer(
 ) {
   const [hovered, setHovered] = useState<Hovered | null>(null)
   const selectionRef = useRef({ selectingStop, onStopSelected })
+  // Stop chosen from the search box: its tooltip opens once the stops around it are loaded
+  const pendingStopRef = useRef<number | null>(null)
+  const refreshRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     selectionRef.current = { selectingStop, onStopSelected }
@@ -118,6 +121,18 @@ export function useStopsLayer(
           )
           layer.removeAll()
           layer.addMany(graphics)
+          const pendingId = pendingStopRef.current
+          if (pendingId != null) {
+            pendingStopRef.current = null
+            const target = graphics.find(
+              (g) => (g.attributes as StopProperties).stop_id === pendingId
+            )
+            const point = target && view.toScreen(target.geometry as never)
+            if (target && point) {
+              pinned = true
+              setActive(target, point.x, point.y)
+            }
+          }
           if (data.truncated) console.warn('Stops response was truncated')
         })
         .catch((error: unknown) => {
@@ -125,6 +140,7 @@ export function useStopsLayer(
             console.error('Failed to load stops', error)
         })
     }
+    refreshRef.current = updateStops
     const navigation = watch(
       () => [view.stationary, view.zoom >= 16],
       updateStops,
@@ -188,6 +204,7 @@ export function useStopsLayer(
 
     return () => {
       disposed = true
+      refreshRef.current = null
       request?.abort()
       navigation.remove()
       move.remove()
@@ -199,5 +216,11 @@ export function useStopsLayer(
     }
   }, [mapRef, ready])
 
-  return { hovered }
+  const focusStop = useCallback((stopId: number) => {
+    pendingStopRef.current = stopId
+    // If the view is already in place no navigation event follows, so reload now
+    refreshRef.current?.()
+  }, [])
+
+  return { hovered, focusStop }
 }

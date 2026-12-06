@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .db import pool
-from .routers import stop_routes, stops
+from .routers import search, stop_routes, stops
 
 
 @asynccontextmanager
@@ -24,6 +24,7 @@ app.add_middleware(
 )
 app.include_router(stops.router)
 app.include_router(stop_routes.router)
+app.include_router(search.router)
 
 
 @app.get("/health")
