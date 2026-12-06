@@ -47,3 +47,31 @@ export async function fetchStops(
   cache.set(key, { data, expires: Date.now() + CACHE_TTL_MS })
   return data
 }
+
+export interface StopRoute {
+  route_number: string
+  destination: string
+  agency_id: string
+  agency_name: string
+}
+
+// Routes change only with a new GTFS feed, so keep them for the whole session
+const routesCache = new Map<number, StopRoute[]>()
+
+export async function fetchStopRoutes(
+  stopId: number,
+  signal: AbortSignal
+): Promise<StopRoute[]> {
+  const cached = routesCache.get(stopId)
+  if (cached) return cached
+
+  const url = new URL(
+    `/stops/${stopId}/routes`,
+    import.meta.env.VITE_API_URL || 'http://localhost:8000'
+  )
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw new Error(`Routes request failed: ${response.status}`)
+  const data = (await response.json()) as StopRoute[]
+  routesCache.set(stopId, data)
+  return data
+}

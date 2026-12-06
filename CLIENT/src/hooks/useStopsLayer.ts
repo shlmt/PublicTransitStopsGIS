@@ -20,6 +20,7 @@ export interface Hovered {
   x: number
   y: number
   props: StopProperties
+  pinned: boolean
 }
 
 export function useStopsLayer(
@@ -58,7 +59,14 @@ export function useStopsLayer(
       active = graphic
       if (graphic) graphic.symbol = symbol(true)
       setHovered(
-        graphic ? { x, y, props: graphic.attributes as StopProperties } : null
+        graphic
+          ? {
+              x,
+              y,
+              props: graphic.attributes as StopProperties,
+              pinned: pinned && !selectionRef.current.selectingStop,
+            }
+          : null
       )
     }
     const updateStops = () => {
